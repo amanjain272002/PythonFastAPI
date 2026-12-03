@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Path, Query, HTTPException, status
 from pydantic import BaseModel, Field
 from typing import Optional
 
@@ -50,7 +50,7 @@ BOOKS=[
     Book(7,"Ruby","John Doe","A book about ruby",0,2001)
 ]
 
-@app.get("/books")
+@app.get("/books",status_code=status.HTTP_200_OK)
 async def read_all_books():
     return BOOKS
 
@@ -63,15 +63,15 @@ async def read_book_by_date(published:int):
     return books_to_return
 
 @app.get("/books/{book_id}")
-async def read_book_by_id(book_id: int):
+async def read_book_by_id(book_id: int = Path(gt=0)):
     for book in BOOKS:
         if book.id == book_id:
             return book
-    return {"error": "Book not found"}
+    raise HTTPException(status_code=404, detail='Item not found')
 
 
-@app.get("/books/")
-async def read_book_by_rating(rating: int):
+@app.get("/books/",status_code=status.HTTP_200_OK)
+async def read_book_by_rating(rating: int=Query(gt=0 , lt=6  )):
     books_to_return = []
     for book in BOOKS:
         if book.rating == rating:
@@ -81,26 +81,33 @@ async def read_book_by_rating(rating: int):
 
     
 
-@app.post("/create-book")
+@app.post("/create-book",status_code=status.HTTP_201_CREATED)
 async def create_book(book_request: BookRequest):
     new_book = Book(**book_request.model_dump())
     BOOKS.append(find_book_by_id(new_book))
     return new_book
     # return BOOKS
 
-@app.put("/books/update-book")
+@app.put("/books/update-book",status_code=status.HTTP_204_NO_CONTENT)
 async def update_book(book: BookRequest):
+    book_changed = False
     for i in range(len(BOOKS)):
         if(BOOKS[i].id == book.id):
             BOOKS[i] = book
+            book_changed = True
+    if not book_changed:
+        raise HTTPException(status_code=404, detail='Item not found')
 
-@app.delete("/books/{book_id}")
-async def delete_book(book_id: int):
+@app.delete("/books/{book_id}",status_code=status.HTTP_204_NO_CONTENT)
+async def delete_book(book_id: int = Path(gt=0)):
+    book_changed = False
     for i in range(len(BOOKS)):
         if(BOOKS[i].id == book_id):
             BOOKS.pop(i)
-            return {"message": "Book deleted successfully"}
-    return {"error": "Book not found"}
+            book_changed = True
+            break
+    if not book_changed:
+        raise HTTPException(status_code=404, detail='Item not found')
 
 
 def find_book_by_id(book: Book):
